@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mi música</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;600;800&display=swap" rel="stylesheet">
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<style>
+:root{--bg:#1b1420;--sf:#271d2e;--sf2:#33273c;--tx:#f3ebf6;--mu:#a597ad;--ac:#f2b84b;color-scheme:dark}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body>header,#app{max-width:760px;width:100%;margin-left:auto;margin-right:auto}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--tx);font:16px/1.4 'Bricolage Grotesque',system-ui,sans-serif;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top)}
+header{display:flex;gap:10px;align-items:center;padding:14px 16px 8px}
+h1{font-size:26px;font-weight:800;margin:0;flex:1;letter-spacing:-.02em}
+button,input,select,textarea{font:inherit;color:inherit}
+button{background:var(--sf2);border:0;border-radius:10px;padding:9px 14px;cursor:pointer}
+button:hover{background:#443652}
+button.pri{background:var(--ac);color:#1b1420;font-weight:600}
+:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+#setup{padding:8px 16px 24px;max-width:560px;margin:0 auto;width:100%}
+#setup p{color:var(--mu);margin:.4em 0 1em}
+label{display:block;margin:12px 0 4px;font-weight:600}
+input[type=text],input[type=search],select,textarea{width:100%;background:var(--sf);border:1px solid var(--sf2);border-radius:10px;padding:10px 12px}
+small{color:var(--mu)}
+#app{display:none;flex:1;min-height:0;flex-direction:column}
+.bar{display:flex;gap:8px;padding:4px 16px 10px}
+.bar input{flex:1;min-width:0}
+.bar select{width:42%}
+#list{flex:1;overflow-y:auto;padding:0 8px 8px;margin:0;list-style:none}
+#list li{padding:6px 6px 6px 12px;border-radius:10px;cursor:pointer;display:flex;align-items:center;gap:8px}
+#list li:hover{background:var(--sf)}
+#list li.on{background:var(--sf2);color:var(--ac)}
+#list li .n{flex:1;min-width:0;overflow-wrap:anywhere}
+#list li .f{background:none;padding:6px 8px}
+#msg{padding:0 16px 8px;color:var(--mu);min-height:1.4em}
+#lyr{flex:1;min-height:0;overflow-y:auto;padding:0 16px 12px}
+#ltitle{font-weight:800;font-size:20px;margin:0 0 2px}
+#lsrc{color:var(--mu);font-size:13px;margin-bottom:10px}
+#ltext{white-space:pre-wrap;line-height:1.6;font-size:17px}
+#lta{min-height:50vh;resize:vertical}
+.lbtn{display:flex;gap:8px;margin-top:12px}
+footer{background:var(--sf);padding:12px 16px calc(12px + env(safe-area-inset-bottom));border-top:1px solid var(--sf2)}
+#now{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:8px}
+.row{display:flex;align-items:center;gap:8px}
+#seek{flex:1;accent-color:var(--ac)}
+.t{font-size:13px;color:var(--mu);min-width:38px;text-align:center}
+.ctl{display:flex;justify-content:center;gap:10px;margin-top:8px}
+.ctl button{min-width:52px;font-size:18px}
+.ctl button.on{background:var(--ac);color:#1b1420}
+dialog{background:var(--sf);color:var(--tx);border:0;border-radius:14px;padding:18px;width:min(92vw,420px)}
+dialog::backdrop{background:#000a}
+dialog h2{margin:0 0 4px;font-size:20px}
+.frow{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:4px 0}
+.frow label{margin:0;font-weight:400;flex:1}
+.frow button{padding:5px 10px;font-size:14px}
+</style>
+</head>
+<body>
+<header><h1>Mi música</h1><small id="sync"></small><button id="out" hidden>Salir</button></header>
+
+<section id="setup">
+  <p>Reproduce la música de tu Google Drive. Todo ocurre en tu navegador: nada se guarda en ningún servidor.</p>
+  <label for="cid">ID de cliente de Google</label>
+  <input type="text" id="cid" placeholder="123456-abc.apps.googleusercontent.com" autocomplete="off">
+  <label for="fid">ID de carpeta de Drive <small>(opcional)</small></label>
+  <input type="text" id="fid" placeholder="Vacío = todo el audio de tu Drive" autocomplete="off">
+  <small>Es la parte final de la URL cuando abres la carpeta en Drive. Se incluyen sus subcarpetas.</small>
+  <p><button class="pri" id="go">Conectar con Google</button></p>
+</section>
+
+<section id="app">
+  <div class="bar"><input type="search" id="q" placeholder="Buscar canción" aria-label="Buscar canción"><select id="fold" aria-label="Carpeta"></select><button id="shuf">Aleatorio</button></div>
+  <div id="msg"></div>
+  <ul id="list"></ul>
+  <section id="lyr" hidden>
+    <h2 id="ltitle"></h2><div id="lsrc"></div>
+    <div id="ltext"></div>
+    <textarea id="lta" hidden placeholder="Pega aquí la letra"></textarea>
+    <div class="lbtn"><button id="ledit">Editar</button><button id="lsave" class="pri" hidden>Guardar</button><button id="lre">Buscar otra vez</button></div>
+  </section>
+  <footer>
+    <div id="now">Elige una canción</div>
+    <div class="row"><span class="t" id="cur">0:00</span><input type="range" id="seek" min="0" max="1000" value="0" aria-label="Posición"><span class="t" id="dur">0:00</span></div>
+    <div class="ctl"><button id="prev" aria-label="Anterior">⏮</button><button id="play" aria-label="Reproducir o pausar">▶</button><button id="next" aria-label="Siguiente">⏭</button><button id="lbtn" style="font-size:15px">Letra</button></div>
+  </footer>
+</section>
+
+<dialog id="dlgF">
+  <h2>Carpetas</h2><small id="dsong"></small>
+  <div id="flist" style="margin:10px 0"></div>
+  <div class="row"><input type="text" id="fname" placeholder="Nueva carpeta"><button id="fadd" class="pri">Crear</button></div>
+  <p style="text-align:right;margin:12px 0 0"><button id="fclose">Listo</button></p>
+</dialog>
+<audio id="au"></audio>
+
+<script>
+const $=id=>document.getElementById(id), au=$('au');
+const API='https://www.googleapis.com/drive/v3/files';
+let token=null, tokenExp=0, client=null, songs=[], view=[], idx=-1, shuffle=false, objUrl=null, reqId=0, lyrOn=false, curF='', dlgSong=null;
+const store={get:k=>{try{return localStorage.getItem(k)||''}catch(e){return ''}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}},del:k=>{try{localStorage.removeItem(k)}catch(e){}}};
+let folders={}, lyr={}, dataId=null, syncT=null;
+try{folders=JSON.parse(store.get('folders')||'{}')}catch(e){}
+try{lyr=JSON.parse(store.get('lyr')||'{}')}catch(e){}
+const setSync=t=>{$('sync').textContent=t};
+function persist(){ store.set('folders',JSON.stringify(folders)); store.set('lyr',JSON.stringify(lyr)); clearTimeout(syncT); setSync('Guardando…'); syncT=setTimeout(syncSave,1500); }
+const DN='musica-datos.json', UP='https://www.googleapis.com/upload/drive/v3/files';
+async function syncLoad(){
+  try{
+    setSync('Sincronizando…');
+    const d=await (await drive(`${API}?spaces=appDataFolder&q=${encodeURIComponent(`name='${DN}'`)}&fields=files(id)`)).json();
+    if(d.files.length){
+      dataId=d.files[0].id;
+      const j=await (await drive(`${API}/${dataId}?alt=media`)).json();
+      folders=j.folders||{}; lyr=j.lyrics||{};
+      store.set('folders',JSON.stringify(folders)); store.set('lyr',JSON.stringify(lyr)); setSync('Sincronizado');
+    } else await syncSave();
+  }catch(e){ setSync('Sin sincronizar'); }
+}
+async function syncSave(){
+  try{
+    const t=await getToken(), body=JSON.stringify({folders,lyrics:lyr});
+    if(dataId){
+      const r=await fetch(`${UP}/${dataId}?uploadType=media`,{method:'PATCH',headers:{Authorization:'Bearer '+t,'Content-Type':'application/json'},body});
+      if(!r.ok)throw 0;
+    } else {
+      const b='x'+Date.now(), meta=JSON.stringify({name:DN,parents:['appDataFolder']});
+      const r=await fetch(`${UP}?uploadType=multipart&fields=id`,{method:'POST',headers:{Authorization:'Bearer '+t,'Content-Type':'multipart/related; boundary='+b},body:`--${b}\r\nContent-Type: application/json\r\n\r\n${meta}\r\n--${b}\r\nContent-Type: application/json\r\n\r\n${body}\r\n--${b}--`});
+      if(!r.ok)throw 0; dataId=(await r.json()).id;
+    }
+    setSync('Sincronizado');
+  }catch(e){ setSync('Sin sincronizar'); }
+}
+$('cid').value=store.get('cid'); $('fid').value=store.get('fid');
+
+function getToken(prompt){
+  return new Promise((res,rej)=>{
+    if(token&&Date.now()<tokenExp-60000)return res(token);
+    client.callback=r=>{ if(r.error)return rej(new Error(r.error)); token=r.access_token; tokenExp=Date.now()+r.expires_in*1000; res(token); };
+    client.requestAccessToken({prompt:prompt||''});
+  });
+}
+async function drive(url){
+  const t=await getToken();
+  const r=await fetch(url,{headers:{Authorization:'Bearer '+t}});
+  if(!r.ok)throw new Error('Drive respondió '+r.status);
+  return r;
+}
+$('go').onclick=async()=>{
+  const cid=$('cid').value.trim();
+  if(!cid){$('cid').focus();return}
+  if(!window.google){alert('Aún cargando el inicio de sesión de Google. Prueba otra vez en un momento.');return}
+  store.set('cid',cid); store.set('fid',$('fid').value.trim());
+  client=google.accounts.oauth2.initTokenClient({client_id:cid,scope:'https://www.googleapis.com/auth/drive.readonly https://www.googleapis.com/auth/drive.appdata',callback:()=>{}});
+  try{ await getToken('consent'); $('setup').style.display='none'; $('app').style.display='flex'; $('out').hidden=false; load(); }
+  catch(e){ alert('No se pudo iniciar sesión: '+e.message); }
+};
+$('out').onclick=()=>{ if(token&&window.google)google.accounts.oauth2.revoke(token); token=null; au.pause(); location.reload(); };
+
+async function load(){
+  $('msg').textContent='Cargando tu biblioteca…'; songs=[];
+  const fid=store.get('fid');
+  try{
+    let queue=fid?[fid]:[null], seen=new Set();
+    const aud=`(mimeType contains 'audio/' or mimeType='video/mp4')`;
+    while(queue.length){
+      const f=queue.shift();
+      if(f){ if(seen.has(f))continue; seen.add(f); }
+      const q=f?`'${f}' in parents and (${aud} or mimeType='application/vnd.google-apps.folder') and trashed=false`:`${aud} and trashed=false`;
+      let page='';
+      do{
+        const u=`${API}?q=${encodeURIComponent(q)}&fields=nextPageToken,files(id,name,mimeType,size)&pageSize=1000&orderBy=name&supportsAllDrives=true&includeItemsFromAllDrives=true`+(page?`&pageToken=${page}`:'');
+        const d=await (await drive(u)).json();
+        for(const x of d.files){ if(x.mimeType==='application/vnd.google-apps.folder')queue.push(x.id); else songs.push({id:x.id,name:x.name.replace(/\.[^.]+$/,'')}); }
+        page=d.nextPageToken;
+        $('msg').textContent=`Cargando… ${songs.length} canciones`;
+      }while(page);
+    }
+    songs.sort((a,b)=>a.name.localeCompare(b.name,'es',{numeric:true}));
+    fillSel(); render();
+    await syncLoad(); fillSel(); render();
+  }catch(e){ $('msg').textContent='Error: '+e.message; }
+}
+
+/* Carpetas propias (se guardan en este navegador) */
+const saveF=persist;
+function fillSel(){
+  const s=$('fold'); s.innerHTML='<option value="">Toda la música</option>';
+  Object.keys(folders).forEach(n=>{const o=document.createElement('option');o.value=n;o.textContent=n+' ('+folders[n].length+')';s.append(o)});
+  s.value=folders[curF]?curF:''; curF=s.value;
+}
+$('fold').onchange=()=>{curF=$('fold').value;render()};
+function openF(s){dlgSong=s;$('dsong').textContent=s.name;drawF();$('dlgF').showModal()}
+function drawF(){
+  const box=$('flist'); box.innerHTML=''; const ks=Object.keys(folders);
+  if(!ks.length)box.textContent='Aún no tienes carpetas. Crea la primera abajo.';
+  ks.forEach(n=>{
+    const row=document.createElement('div'); row.className='frow';
+    const lb=document.createElement('label'), cb=document.createElement('input'); cb.type='checkbox'; cb.checked=folders[n].includes(dlgSong.id);
+    cb.onchange=()=>{ folders[n]=folders[n].filter(x=>x!==dlgSong.id); if(cb.checked)folders[n].push(dlgSong.id); saveF();fillSel();render(); };
+    lb.append(cb,' '+n);
+    const del=document.createElement('button'); del.textContent='Borrar';
+    del.onclick=()=>{ if(confirm('¿Borrar la carpeta "'+n+'"? Las canciones siguen en tu Drive.')){delete folders[n];saveF();fillSel();render();drawF()} };
+    row.append(lb,del); box.append(row);
+  });
+}
+$('fadd').onclick=()=>{
+  const n=$('fname').value.trim(); if(!n)return;
+  if(!folders[n])folders[n]=[]; if(!folders[n].includes(dlgSong.id))folders[n].push(dlgSong.id);
+  $('fname').value=''; saveF();fillSel();render();drawF();
+};
+$('fclose').onclick=()=>$('dlgF').close();
+
+function render(){
+  const q=$('q').value.toLowerCase().trim();
+  view=songs.filter(s=>(!curF||folders[curF].includes(s.id))&&s.name.toLowerCase().includes(q));
+  $('msg').textContent=songs.length?`${view.length} de ${songs.length} canciones`:'No se encontró audio. Revisa el ID de carpeta o sube música a Drive.';
+  const ul=$('list'); ul.innerHTML='';
+  const cur=idx>=0?songs[idx]:null;
+  view.forEach(s=>{
+    const li=document.createElement('li'); li.tabIndex=0;
+    if(cur&&cur.id===s.id)li.className='on';
+    const a=document.createElement('span'); a.className='n'; a.textContent=s.name;
+    const b=document.createElement('button'); b.className='f'; b.textContent='📁'; b.title='Carpetas'; b.setAttribute('aria-label','Carpetas de '+s.name);
+    b.onclick=e=>{e.stopPropagation();openF(s)};
+    li.append(a,b);
+    li.onclick=()=>play(songs.indexOf(s));
+    li.onkeydown=e=>{if(e.key==='Enter')li.click()};
+    ul.append(li);
+  });
+}
+$('q').oninput=render;
+
+/* Letra (LRCLIB) */
+const clean=n=>n.replace(/[\[(].*?[\])]/g,' ').replace(/^\s*\d+\s*[-_.)]\s*/,'').replace(/_+/g,' ').replace(/\s+/g,' ').trim();
+async function lyrics(force){
+  if(!lyrOn||idx<0)return;
+  const s=songs[idx]; $('ltitle').textContent=s.name; $('lta').hidden=true; $('lsave').hidden=true; $('ltext').hidden=false;
+  const saved=lyr[s.id];
+  if(saved&&!force){$('ltext').textContent=saved;$('lsrc').textContent='Tu letra guardada';return}
+  $('ltext').textContent='Buscando letra…'; $('lsrc').textContent='';
+  try{
+    const r=await fetch('https://lrclib.net/api/search?q='+encodeURIComponent(clean(s.name)));
+    const d=await r.json(); if(songs[idx]!==s)return;
+    const h=d.find(x=>x.plainLyrics);
+    if(h){$('ltext').textContent=h.plainLyrics;$('lsrc').textContent=h.artistName+' – '+h.trackName+' · LRCLIB'}
+    else $('ltext').textContent='No se encontró la letra. Pulsa "Editar" para pegar la tuya.';
+  }catch(e){ if(songs[idx]===s)$('ltext').textContent='No se pudo buscar la letra: '+e.message; }
+}
+$('lbtn').onclick=()=>{ lyrOn=!lyrOn; $('lbtn').classList.toggle('on',lyrOn); $('list').hidden=lyrOn; $('lyr').hidden=!lyrOn; if(lyrOn){ idx<0?($('ltitle').textContent='',$('ltext').textContent='Elige una canción para ver su letra.'):lyrics(); } };
+$('lre').onclick=()=>lyrics(true);
+$('ledit').onclick=()=>{ if(idx<0)return; $('lta').value=$('ltext').textContent.startsWith('Buscando')?'':$('ltext').textContent; $('lta').hidden=false;$('lsave').hidden=false;$('ltext').hidden=true; };
+$('lsave').onclick=()=>{ const s=songs[idx],v=$('lta').value.trim(); v?lyr[s.id]=v:delete lyr[s.id]; persist(); lyrics(); };
+
+async function play(i){
+  if(i<0||i>=songs.length)return;
+  idx=i; const s=songs[i], my=++reqId;
+  $('now').textContent='Cargando: '+s.name; render(); lyrics();
+  try{
+    const r=await drive(`${API}/${s.id}?alt=media&supportsAllDrives=true`);
+    const blob=await r.blob();
+    if(my!==reqId)return;
+    if(objUrl)URL.revokeObjectURL(objUrl);
+    objUrl=URL.createObjectURL(blob); au.src=objUrl; await au.play();
+    $('now').textContent=s.name;
+    if('mediaSession' in navigator){
+      navigator.mediaSession.metadata=new MediaMetadata({title:s.name});
+      navigator.mediaSession.setActionHandler('previoustrack',prev);
+      navigator.mediaSession.setActionHandler('nexttrack',next);
+    }
+  }catch(e){ if(my===reqId)$('now').textContent='No se pudo reproducir: '+e.message; }
+}
+function step(d){
+  const L=view.length?view:songs; if(!L.length)return;
+  const p=L.indexOf(songs[idx]);
+  const n=shuffle?Math.floor(Math.random()*L.length):((p<0?0:p+d)+L.length)%L.length;
+  play(songs.indexOf(L[n]));
+}
+function next(){step(1)}
+function prev(){ if(au.currentTime>3)au.currentTime=0; else step(-1); }
+$('next').onclick=next; $('prev').onclick=prev;
+$('play').onclick=()=>{ if(!au.src)return; au.paused?au.play():au.pause(); };
+$('shuf').onclick=()=>{ shuffle=!shuffle; $('shuf').classList.toggle('on',shuffle); };
+au.onplay=()=>$('play').textContent='⏸'; au.onpause=()=>$('play').textContent='▶';
+au.onended=next;
+const fmt=t=>isFinite(t)?Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0'):'0:00';
+au.ontimeupdate=()=>{ $('cur').textContent=fmt(au.currentTime); $('dur').textContent=fmt(au.duration); if(au.duration)$('seek').value=au.currentTime/au.duration*1000; };
+$('seek').oninput=e=>{ if(au.duration)au.currentTime=e.target.value/1000*au.duration; };
+</script>
+</body>
+</html>
